@@ -26,7 +26,7 @@ type Config struct {
 
 	RotateAfter time.Duration `mapstructure:"max_age" env:"MAX_AGE" default:"1h"`
 
-	NotifyBefore time.Duration `mapstructure:"notify_before" env:"NOTIFY_BEFORE" default:"16m"`
+	NotifyBefore time.Duration `mapstructure:"notify_before" env:"NOTIFY_BEFORE" default:"15m1s"`
 
 	Weather Weather `mapstructure:"weather" env_prefix:"WEATHER"`
 
