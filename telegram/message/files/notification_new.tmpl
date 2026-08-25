@@ -1,8 +1,14 @@
 🛎️ <b>قطعـی برق جدیدی اطراف‌ت پیدا شد:</b>
-📍 آدرس: {{ .event.Address }}
-🗓️ روز: {{ .event.Start | relDate }}
-⏰ ساعت: {{ .event.StartClock }}{{ .event.Start | jFormat "15:04" | faNum }} تا {{ .event.EndClock }}{{ .event.End | jFormat "15:04" | faNum }}
-🏙️ شهر: {{ .event.City }}
+{{- $first := index .events 0 }}
+🗓️ روز: {{ $first.Start | relDate }}
+⏰ شروع: {{ $first.StartClock }}{{ $first.Start | jFormat "15:04" | faNum }}
+{{- range $e := .events }}
+
+<blockquote>📍 آدرس: {{ $e.Address }}
+🏙️ شهر: {{ $e.City }}
+⏰ تا ساعت {{ $e.EndClock }}{{ $e.End | jFormat "15:04" | faNum }}</blockquote>
+{{- end }}
 {{- if .weather }}
+
 🌤️ وضعیت هوا: {{ .weather }}
 {{- end }}

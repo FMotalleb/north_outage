@@ -1,11 +1,14 @@
 📡 <b>قطعـی‌های فعال و پیشِ‌رو:</b>
-{{- if not .events }}
+{{- if not .groups }}
 هنوز قطعی‌ای ثبت نشده.
 {{- else }}
-{{- range $i, $e := .events }}
+{{- range $group := .groups }}
+{{- $first := index $group 0 }}
 
+<blockquote>🗓️ {{ $first.Start | relDate }}، {{ $first.Start | jFormat "2006/01/02" | faNum }} — ⏰ از {{ $first.StartClock }}{{ $first.Start | jFormat "15:04" | faNum }}</blockquote>
+{{- range $e := $group }}
 <blockquote>🏙️ <b>{{ $e.City }}</b> — {{ $e.Address }}
-🗓️ {{ $e.Start | relDate }}، {{ $e.Start | jFormat "2006/01/02" | faNum }}
-⏰ از {{ $e.StartClock }}{{ $e.Start | jFormat "15:04" | faNum }} تا {{ $e.EndClock }}{{ $e.End | jFormat "15:04" | faNum }}</blockquote>
+⏰ تا {{ $e.EndClock }}{{ $e.End | jFormat "15:04" | faNum }}</blockquote>
+{{- end }}
 {{- end }}
 {{- end }}

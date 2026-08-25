@@ -171,40 +171,99 @@ func eventToNotificationTransformer(ctx context.Context, db *gorm.DB, events <-c
 	for {
 		select {
 		case ev := <-events:
-			for _, li := range getListeners(db) {
-				if ev.City != li.City {
-					continue
-				}
-				if strings.Contains(ev.Address, li.SearchTerm) {
-					if isMuted(muteDB, li.ID, ev.ID) {
-						l.Debug("skipping muted event for listener",
-							zap.Uint("listener_id", li.ID),
-							zap.Uint("event_id", ev.ID),
-						)
-						continue
-					}
-					select {
-					case <-ctx.Done():
-						return
-					case notifications <- models.Notification{
-						Listener: &li,
-						Event:    &ev,
-						Message:  models.NotificationNewData,
-					}:
-					}
-					if _, err := sc.Add(ev.Start.Add(cfg.NotifyBefore*-1), models.Notification{
-						Listener: &li,
-						Event:    &ev,
-						Message:  models.NotificationUpcoming,
-					}); err != nil {
-						l.Error("failed to schedule upcoming notification", zap.Error(err))
-					}
-				}
-			}
+			// Events arrive in bursts after each collection cycle; gather the
+			// whole burst so outages sharing a start time can be merged into
+			// one notification instead of spamming one message per address.
+			batch := drainBatch(ctx, events, ev)
+			dispatchNewEvents(ctx, l, muteDB, db, notifications, sc, cfg.NotifyBefore, batch)
 		case ev := <-removedEvents:
 			notifyRemoved(ctx, l, muteDB, db, notifications, ev)
 		case <-ctx.Done():
 			return
+		}
+	}
+}
+
+// batchWindow is how long the transformer waits for sibling events after
+// receiving the first one of a collection burst before dispatching.
+const batchWindow = 300 * time.Millisecond
+
+// drainBatch collects the first event plus any further events that arrive
+// within batchWindow of the last received one, so a collection cycle's burst
+// is processed as a single unit.
+func drainBatch(ctx context.Context, events <-chan models.Event, first models.Event) []models.Event {
+	batch := []models.Event{first}
+	timer := time.NewTimer(batchWindow)
+	defer timer.Stop()
+	for {
+		select {
+		case ev := <-events:
+			batch = append(batch, ev)
+			if !timer.Stop() {
+				<-timer.C
+			}
+			timer.Reset(batchWindow)
+		case <-timer.C:
+			return batch
+		case <-ctx.Done():
+			return batch
+		}
+	}
+}
+
+// dispatchNewEvents matches a batch of freshly collected events against all
+// listeners and emits one notification per listener per start-time slot,
+// merging same-start outages into a single message. Upcoming notifications
+// are still scheduled per event.
+func dispatchNewEvents(
+	ctx context.Context,
+	l *zap.Logger,
+	muteDB *gorm.DB,
+	listenersDB *gorm.DB,
+	notifications chan models.Notification,
+	sc *scheduler.Scheduler[models.Notification],
+	notifyBefore time.Duration,
+	batch []models.Event,
+) {
+	for _, li := range getListeners(listenersDB) {
+		matched := make([]models.Event, 0)
+		for _, ev := range batch {
+			if ev.City != li.City {
+				continue
+			}
+			if !strings.Contains(ev.Address, li.SearchTerm) {
+				continue
+			}
+			if isMuted(muteDB, li.ID, ev.ID) {
+				l.Debug("skipping muted event for listener",
+					zap.Uint("listener_id", li.ID),
+					zap.Uint("event_id", ev.ID),
+				)
+				continue
+			}
+			matched = append(matched, ev)
+		}
+		for _, group := range models.GroupEventsByStart(matched) {
+			events := group
+			select {
+			case <-ctx.Done():
+				return
+			case notifications <- models.Notification{
+				Listener: &li,
+				Event:    &group[0],
+				Batch:    events,
+				Message:  models.NotificationNewData,
+			}:
+			}
+			for _, ev := range group {
+				if _, err := sc.Add(ev.Start.Add(notifyBefore*-1), models.Notification{
+					Listener: &li,
+					Event:    &ev,
+					Message:  models.NotificationUpcoming,
+				}); err != nil {
+					l.Error("failed to schedule upcoming notification", zap.Error(err))
+				}
+			}
 		}
 	}
 }

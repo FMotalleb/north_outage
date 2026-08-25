@@ -31,4 +31,9 @@ type Notification struct {
 	// Relationships (preloaded on retrieval)
 	Listener *Listener `gorm:"foreignKey:ListenerID;constraint:OnDelete:CASCADE" json:"listener,omitempty"`
 	Event    *Event    `gorm:"foreignKey:EventID;constraint:OnDelete:CASCADE" json:"event,omitempty"`
+
+	// Batch holds sibling events merged into this notification because they
+	// share the same start time. Not persisted; only populated for
+	// NotificationNewData messages, where Event is the first batch member.
+	Batch []Event `gorm:"-" json:"-"`
 }

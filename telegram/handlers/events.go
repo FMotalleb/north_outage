@@ -67,8 +67,10 @@ func events(ctx context.Context, b *bot.Bot, update *models.Update) {
 	sort.Slice(evs, func(i, j int) bool { return evs[i].Start.Before(evs[j].Start) })
 
 	mp := helpers.MakeMessage(update)
+	// Batch events sharing a start time so the listing shows one time slot
+	// with all affected addresses under it.
 	data := map[string]any{
-		"events": evs,
+		"groups": im.GroupEventsByStart(evs),
 	}
 	out, err := message.EvaluateMessageTemplate(message.Events, data, update)
 	if err != nil {

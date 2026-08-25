@@ -82,7 +82,7 @@ func bindToChannel(ctx context.Context, b *bot.Bot, nc <-chan im.Notification) {
 			sp.ParseMode = tgmodels.ParseModeHTML
 			cfg, err := config.Get(ctx)
 			notifyWeather := err == nil && cfg.Weather.Notify
-			sp.Text = formatNotification(ctx, n.Message, n.Event, notifyWeather)
+			sp.Text = formatNotification(ctx, n.Message, n.Event, n.Batch, notifyWeather)
 			if n.Message == im.NotificationNewData {
 				sp.ReplyMarkup = &tgmodels.InlineKeyboardMarkup{
 					InlineKeyboard: [][]tgmodels.InlineKeyboardButton{
@@ -109,11 +109,19 @@ func bindToChannel(ctx context.Context, b *bot.Bot, nc <-chan im.Notification) {
 	}
 }
 
-func formatNotification(ctx context.Context, msg string, ev *im.Event, notifyWeather bool) string {
+// formatNotification renders a notification message; batch holds sibling
+// events merged into the same notification (same start time), if any.
+func formatNotification(ctx context.Context, msg string, ev *im.Event, batch []im.Event, notifyWeather bool) string {
 	ctx, l := log.AsNamedChild(ctx, "formatNotification")
 	data := map[string]any{
 		"event": ev,
 	}
+
+	events := batch
+	if ev != nil && len(events) == 0 {
+		events = []im.Event{*ev}
+	}
+	data["events"] = events
 
 	// A removed event no longer happens, don't spend a weather lookup on it.
 	if notifyWeather && msg != im.NotificationRemoved {

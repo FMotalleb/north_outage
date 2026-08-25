@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"sort"
 	"time"
 )
 
@@ -57,4 +58,29 @@ func (e *Event) StartClock() string {
 
 func (e *Event) EndClock() string {
 	return getClockOf(e.End.Hour())
+}
+
+// GroupEventsByStart batches events that share the exact same start time,
+// preserving ascending order of the groups (and their members). Outages
+// reported as one slot come back with identical parsed start timestamps, so
+// they can be presented as a single item listing all affected addresses.
+func GroupEventsByStart(events []Event) [][]Event {
+	sorted := make([]Event, len(events))
+	copy(sorted, events)
+	sort.SliceStable(sorted, func(i, j int) bool {
+		if !sorted[i].Start.Equal(sorted[j].Start) {
+			return sorted[i].Start.Before(sorted[j].Start)
+		}
+		return sorted[i].Address < sorted[j].Address
+	})
+
+	groups := make([][]Event, 0)
+	for _, ev := range sorted {
+		if n := len(groups); n > 0 && groups[n-1][0].Start.Equal(ev.Start) {
+			groups[n-1] = append(groups[n-1], ev)
+			continue
+		}
+		groups = append(groups, []Event{ev})
+	}
+	return groups
 }
