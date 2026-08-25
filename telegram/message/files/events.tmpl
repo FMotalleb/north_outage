@@ -4,11 +4,14 @@
 {{- else }}
 {{- range $group := .groups }}
 {{- $first := index $group 0 }}
+{{- $last := index $group (add (len $group) -1) }}
 
-<blockquote>🗓️ {{ $first.Start | relDate }}، {{ $first.Start | jFormat "2006/01/02" | faNum }} — ⏰ از {{ $first.StartClock }}{{ $first.Start | jFormat "15:04" | faNum }}</blockquote>
+🗓️ {{ $first.Start | relDate }}، {{ $first.Start | jFormat "2006/01/02" | faNum }} — ⏰ از {{ $first.StartClock }}{{ $first.Start | jFormat "15:04" | faNum }}{{ if $first.End.Equal $last.End }} تا {{ $first.EndClock }}{{ $first.End | jFormat "15:04" | faNum }}{{ end }}
 {{- range $e := $group }}
 <blockquote>🏙️ <b>{{ $e.City }}</b> — {{ $e.Address }}
-⏰ تا {{ $e.EndClock }}{{ $e.End | jFormat "15:04" | faNum }}</blockquote>
+{{- if not ($e.End.Equal $first.End) }}
+⏰ تا {{ $e.EndClock }}{{ $e.End | jFormat "15:04" | faNum }}
+{{- end }}</blockquote>
 {{- end }}
 {{- end }}
 {{- end }}

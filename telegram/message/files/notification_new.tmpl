@@ -1,13 +1,16 @@
 🛎️ <b>قطعـی برق جدیدی اطراف‌ت پیدا شد:</b>
 {{- range $group := .groups }}
 {{- $first := index $group 0 }}
+{{- $last := index $group (add (len $group) -1) }}
 
-<blockquote>🗓️ {{ $first.Start | relDate }}، {{ $first.Start | jFormat "2006/01/02" | faNum }}
-⏰ از ساعت {{ $first.StartClock }}{{ $first.Start | jFormat "15:04" | faNum }}</blockquote>
+🗓️ {{ $first.Start | relDate }}، {{ $first.Start | jFormat "2006/01/02" | faNum }}
+⏰ از ساعت {{ $first.StartClock }}{{ $first.Start | jFormat "15:04" | faNum }}{{ if $first.End.Equal $last.End }} تا ساعت {{ $first.EndClock }}{{ $first.End | jFormat "15:04" | faNum }}{{ end }}
 {{- range $e := $group }}
 <blockquote>📍 آدرس: {{ $e.Address }}
 🏙️ شهر: {{ $e.City }}
-⏰ تا ساعت {{ $e.EndClock }}{{ $e.End | jFormat "15:04" | faNum }}</blockquote>
+{{- if not ($e.End.Equal $first.End) }}
+⏰ تا ساعت {{ $e.EndClock }}{{ $e.End | jFormat "15:04" | faNum }}
+{{- end }}</blockquote>
 {{- end }}
 {{- end }}
 {{- if .weather }}
