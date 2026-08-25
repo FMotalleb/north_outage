@@ -1,0 +1,6 @@
+⚠️ <b>قطعی برق لغو شد:</b>
+این قطعی دیگر در برنامه نیست.
+🏙️ شهر: {{ .event.City }}
+📍 آدرس: {{ .event.Address }}
+🗓️ روز: {{ .event.Start | relDate }}
+⏰ ساعت: {{ .event.StartClock }}{{ .event.Start | jFormat "15:04" | faNum }} تا {{ .event.EndClock }}{{ .event.End | jFormat "15:04" | faNum }}

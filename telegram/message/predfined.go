@@ -25,6 +25,7 @@ var (
 	ClearDone       = readOrPanic("clear_done")
 	NotificationNew = readOrPanic("notification_new")
 	NotificationUp  = readOrPanic("notification_upcoming")
+	NotificationRm  = readOrPanic("notification_removed")
 	Events          = readOrPanic("events")
 	Notifications   = readOrPanic("notifications")
 	RemoveBtn       = readOrPanic("remove_btn")

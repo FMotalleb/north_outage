@@ -16,7 +16,7 @@ import (
 )
 
 // startCollector schedules and runs the periodic event collection job.
-func startCollector(ctx context.Context, cfg *config.Config, ec chan models.Event) error {
+func startCollector(ctx context.Context, cfg *config.Config, ec chan models.Event, rc chan models.Event) error {
 	ctx, logger := log.AsNamedChild(ctx, "CollectorScheduler")
 
 	parser := cron.NewParser(cron.SecondOptional | cron.Minute | cron.Hour | cron.Dom | cron.Month | cron.Dow | cron.Descriptor)
@@ -30,7 +30,7 @@ func startCollector(ctx context.Context, cfg *config.Config, ec chan models.Even
 
 	cron := cron.New(cron.WithParser(parser))
 
-	jobID, err := cron.AddFunc(cfg.CollectCycle, makeCollectFunc(ctx, cfg, ec))
+	jobID, err := cron.AddFunc(cfg.CollectCycle, makeCollectFunc(ctx, cfg, ec, rc))
 	if err != nil {
 		logger.Error("failed to register collector job", zap.Error(err))
 		return err
@@ -48,7 +48,7 @@ func startCollector(ctx context.Context, cfg *config.Config, ec chan models.Even
 			zap.Duration("threshold", cfg.CollectOnStartThreshold),
 			zap.Duration("timeUntilNext", timeUntilNext),
 		)
-		go makeCollectFunc(ctx, cfg, ec)()
+		go makeCollectFunc(ctx, cfg, ec, rc)()
 	}
 
 	// Start cron scheduler and block until context is canceled.
@@ -61,16 +61,21 @@ func startCollector(ctx context.Context, cfg *config.Config, ec chan models.Even
 }
 
 // makeCollectFunc wraps collector.CollectAndStore in a cron-compatible function.
-func makeCollectFunc(ctx context.Context, cfg *config.Config, ec chan models.Event) func() {
+// New events are pushed to ec; future events removed by upstream are pushed
+// to rc so their listeners can be notified of the removal.
+func makeCollectFunc(ctx context.Context, cfg *config.Config, ec chan models.Event, rc chan models.Event) func() {
 	ctx, logger := log.AsNamedChild(ctx, "CollectorJob")
 	return func() {
 		logger.Debug("collector cycle started")
-		if events, err := collector.CollectAndStore(ctx, cfg); err != nil {
+		if events, removed, err := collector.CollectAndStore(ctx, cfg); err != nil {
 			logger.Error("collector cycle failed", zap.Error(err))
 		} else {
 			go func() {
 				for _, e := range events {
 					ec <- e
+				}
+				for _, e := range removed {
+					rc <- e
 				}
 			}()
 		}

@@ -115,7 +115,8 @@ func formatNotification(ctx context.Context, msg string, ev *im.Event, notifyWea
 		"event": ev,
 	}
 
-	if notifyWeather {
+	// A removed event no longer happens, don't spend a weather lookup on it.
+	if notifyWeather && msg != im.NotificationRemoved {
 		if w := weather.FormatWeatherLine(weather.GetWeather(ctx, ev.City, ev.Start, ev.End)); w != "" {
 			data["weather"] = w
 			l.Debug("weather data appended to notification", zap.String("city", ev.City))
@@ -126,6 +127,8 @@ func formatNotification(ctx context.Context, msg string, ev *im.Event, notifyWea
 	switch msg {
 	case im.NotificationUpcoming:
 		tmpl = message.NotificationUp
+	case im.NotificationRemoved:
+		tmpl = message.NotificationRm
 	case im.NotificationNewData:
 		tmpl = message.NotificationNew
 	}

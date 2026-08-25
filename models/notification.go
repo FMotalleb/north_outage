@@ -7,6 +7,9 @@ const (
 	NotificationNewData = "دیتای جدید"
 	// NotificationUpcoming is scheduled shortly before an outage starts.
 	NotificationUpcoming = "به زودی"
+	// NotificationRemoved is delivered when a previously announced outage
+	// disappears from the upstream data before it starts.
+	NotificationRemoved = "حذف شده"
 )
 
 type Notification struct {

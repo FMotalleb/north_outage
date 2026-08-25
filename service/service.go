@@ -39,6 +39,7 @@ func Serve(ctx context.Context) error {
 	l.Info("config initialized", zap.Any("cfg", cfg))
 	weather.Init(cfg.Weather.Proxy)
 	ec := make(chan models.Event, eventsChannelBufferSize)
+	rc := make(chan models.Event, eventsChannelBufferSize)
 
 	// The shared context passed to every service is the signal-derived
 	// context created at the entry point. No service derives a cancellable
@@ -73,13 +74,13 @@ func Serve(ctx context.Context) error {
 
 	run(func() error {
 		notifications := make(chan models.Notification, eventsChannelBufferSize)
-		go eventToNotificationTransformer(ctx, db, ec, notifications)
+		go eventToNotificationTransformer(ctx, db, ec, rc, notifications)
 		bc.BindTo(notifications)
 		return nil
 	})
 
 	run(func() error {
-		err := startCollector(ctx, cfg, ec)
+		err := startCollector(ctx, cfg, ec, rc)
 		if err != nil {
 			l.Error("scheduler service collapsed", zap.Error(err))
 			return fmt.Errorf("scheduler service unrecoverable exception: %w", err)

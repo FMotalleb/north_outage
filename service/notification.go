@@ -118,7 +118,7 @@ func (n *NotificationStorage) DeleteBefore(deadline time.Time) error {
 // across the application.
 func (n *NotificationStorage) Close() {}
 
-func eventToNotificationTransformer(ctx context.Context, db *gorm.DB, events <-chan models.Event, notifications chan models.Notification) {
+func eventToNotificationTransformer(ctx context.Context, db *gorm.DB, events <-chan models.Event, removedEvents <-chan models.Event, notifications chan models.Notification) {
 	ctx, l := log.AsNamedChild(ctx, "NotificationTransformer")
 	cfg, _ := config.Get(ctx)
 	// Keep a full-featured db handle for mute lookups; `db` is reassigned to
@@ -201,8 +201,46 @@ func eventToNotificationTransformer(ctx context.Context, db *gorm.DB, events <-c
 					}
 				}
 			}
+		case ev := <-removedEvents:
+			notifyRemoved(ctx, l, muteDB, db, notifications, ev)
 		case <-ctx.Done():
 			return
+		}
+	}
+}
+
+// notifyRemoved sends a NotificationRemoved message to every listener whose
+// city and search term match the given upstream-removed event.
+func notifyRemoved(
+	ctx context.Context,
+	l *zap.Logger,
+	muteDB *gorm.DB,
+	listenersDB *gorm.DB,
+	notifications chan models.Notification,
+	ev models.Event,
+) {
+	for _, li := range getListeners(listenersDB) {
+		if ev.City != li.City {
+			continue
+		}
+		if !strings.Contains(ev.Address, li.SearchTerm) {
+			continue
+		}
+		if isMuted(muteDB, li.ID, ev.ID) {
+			l.Debug("skipping muted removal notice for listener",
+				zap.Uint("listener_id", li.ID),
+				zap.Uint("event_id", ev.ID),
+			)
+			continue
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case notifications <- models.Notification{
+			Listener: &li,
+			Event:    &ev,
+			Message:  models.NotificationRemoved,
+		}:
 		}
 	}
 }
