@@ -13,13 +13,13 @@ import (
 type Config struct {
 	HTTPListenAddr string `mapstructure:"http_listen" env:"HTTP_LISTEN"`
 
-	Telegram Telegram `mapstructure:"telegram"`
+	Telegram Telegram `mapstructure:"telegram" env_prefix:"TELEGRAM"`
 
 	DatabaseConnection string `mapstructure:"database" env:"DATABASE" default:"sqlite:///outage.db" validate:"required,uri"`
 
 	CollectCycle    string        `mapstructure:"collect_cycle" env:"COLLECT_CRON" default:"0 0 * * * *" validate:"required,cron"`
 	CollectTimeout  time.Duration `mapstructure:"collect_timeout" env:"COLLECT_TIMEOUT" default:"1h"`
-	CollectorConfig Collector     `mapstructure:"collector"`
+	CollectorConfig Collector     `mapstructure:"collector" env_prefix:"COLLECTOR"`
 
 	CollectOnStart          *bool         `mapstructure:"collect_on_start" env:"COLLECT_ON_START" default:"true"`
 	CollectOnStartThreshold time.Duration `mapstructure:"collect_on_start_threshold" env:"COLLECT_ON_START_THRESHOLD" default:"10m"`
@@ -28,9 +28,9 @@ type Config struct {
 
 	NotifyBefore time.Duration `mapstructure:"notify_before" env:"NOTIFY_BEFORE" default:"16m"`
 
-	Weather Weather `mapstructure:"weather"`
+	Weather Weather `mapstructure:"weather" env_prefix:"WEATHER"`
 
-	Tracing Tracing `mapstructure:"tracing"`
+	Tracing Tracing `mapstructure:"tracing" env_prefix:"TRACING"`
 }
 
 // Tracing configures OpenTelemetry trace export. URL selects the protocol
@@ -39,9 +39,9 @@ type Config struct {
 // empty no tracing is exported. Rate is the sampling ratio (0..1) applied to
 // API and Telegram interactions only; collector traces are always exported.
 type Tracing struct {
-	URL     string         `mapstructure:"url" env:"TRACING_URL"`
-	Rate    float64        `mapstructure:"rate" env:"TRACING_RATE" default:"1"`
-	Headers TracingHeaders `mapstructure:"headers" env:"TRACING_HEADERS"`
+	URL     string         `mapstructure:"url" env:"URL"`
+	Rate    float64        `mapstructure:"rate" env:"RATE" default:"1"`
+	Headers TracingHeaders `mapstructure:"headers" env:"HEADERS"`
 }
 
 // TracingHeaders holds extra headers sent to the OTLP collector with every
@@ -68,27 +68,27 @@ func (t *TracingHeaders) UnmarshalText(text []byte) error {
 }
 
 type Collector struct {
-	Endpoint  string        `mapstructure:"endpoint" env:"COLLECTOR_ENDPOINT" default:"https://khamooshi.maztozi.ir/api/outages"`
-	Timeout   time.Duration `mapstructure:"timeout" env:"COLLECTOR_TIMEOUT" default:"30s" validate:"required"`
-	Proxy     *url.URL      `mapstructure:"proxy" env:"COLLECTOR_PROXY"`
-	SSLVerify bool          `mapstructure:"ssl_verify" env:"COLLECTOR_SSL_VERIFY" default:"false"` // default explicitly set to false due to current state of the api ssl
+	Endpoint  string        `mapstructure:"endpoint" env:"ENDPOINT" default:"https://khamooshi.maztozi.ir/api/outages"`
+	Timeout   time.Duration `mapstructure:"timeout" env:"TIMEOUT" default:"30s" validate:"required"`
+	Proxy     *url.URL      `mapstructure:"proxy" env:"PROXY"`
+	SSLVerify bool          `mapstructure:"ssl_verify" env:"SSL_VERIFY" default:"false"` // default explicitly set to false due to current state of the api ssl
 
-	PlannedDuration   time.Duration `mapstructure:"planned_duration" env:"COLLECTOR_PLANNED_DURATION" default:"2h"`
-	UnPlannedDuration time.Duration `mapstructure:"unplanned_duration" env:"COLLECTOR_UNPLANNED_DURATION" default:"5h"`
+	PlannedDuration   time.Duration `mapstructure:"planned_duration" env:"PLANNED_DURATION" default:"2h"`
+	UnPlannedDuration time.Duration `mapstructure:"unplanned_duration" env:"UNPLANNED_DURATION" default:"5h"`
 }
 
 type Telegram struct {
-	BotKey   string        `mapstructure:"key" env:"TELEGRAM_BOT"`
-	Timeout  time.Duration `mapstructure:"timeout" env:"TELEGRAM_BOT_TIMEOUT" default:"30s" validate:"required"`
-	Proxy    *url.URL      `mapstructure:"proxy" env:"TELEGRAM_BOT_PROXY"`
-	Endpoint url.URL       `mapstructure:"api" env:"TELEGRAM_BOT_ENDPOINT" default:"https://api.telegram.org" validate:"required"`
+	BotKey   string        `mapstructure:"key" env:"BOT"`
+	Timeout  time.Duration `mapstructure:"timeout" env:"BOT_TIMEOUT" default:"30s" validate:"required"`
+	Proxy    *url.URL      `mapstructure:"proxy" env:"BOT_PROXY"`
+	Endpoint url.URL       `mapstructure:"api" env:"BOT_ENDPOINT" default:"https://api.telegram.org" validate:"required"`
 	// MessageTTL controls how long menu-like bot messages (search results,
 	// lists, confirmations) are kept before they are deleted, unless the user
 	// keeps interacting with them.
-	MessageTTL time.Duration `mapstructure:"message_ttl" env:"TELEGRAM_MESSAGE_TTL" default:"1m"`
+	MessageTTL time.Duration `mapstructure:"message_ttl" env:"MESSAGE_TTL" default:"1m"`
 }
 
 type Weather struct {
-	Proxy  *url.URL `mapstructure:"proxy" env:"WEATHER_PROXY"`
-	Notify bool     `mapstructure:"notify" env:"WEATHER_NOTIFY" default:"false"`
+	Proxy  *url.URL `mapstructure:"proxy" env:"PROXY"`
+	Notify bool     `mapstructure:"notify" env:"NOTIFY" default:"false"`
 }

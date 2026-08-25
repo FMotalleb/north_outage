@@ -212,9 +212,10 @@ func drainBatch(ctx context.Context, events <-chan models.Event, first models.Ev
 }
 
 // dispatchNewEvents matches a batch of freshly collected events against all
-// listeners and emits one notification per listener per start-time slot,
-// merging same-start outages into a single message. Upcoming notifications
-// are still scheduled per event.
+// listeners. Each listener gets exactly ONE notification per collection
+// cycle carrying every matched event (Batch), ordered by start time so the
+// template can render them grouped under start-time headers. Upcoming
+// notifications are still scheduled per event.
 func dispatchNewEvents(
 	ctx context.Context,
 	l *zap.Logger,
@@ -243,26 +244,32 @@ func dispatchNewEvents(
 			}
 			matched = append(matched, ev)
 		}
+		if len(matched) == 0 {
+			continue
+		}
+		// Order by start time (GroupEventsByStart sorts; we only need the
+		// flat ordering for the single merged notification).
+		ordered := make([]models.Event, 0, len(matched))
 		for _, group := range models.GroupEventsByStart(matched) {
-			events := group
-			select {
-			case <-ctx.Done():
-				return
-			case notifications <- models.Notification{
+			ordered = append(ordered, group...)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case notifications <- models.Notification{
+			Listener: &li,
+			Event:    &ordered[0],
+			Batch:    ordered,
+			Message:  models.NotificationNewData,
+		}:
+		}
+		for _, ev := range ordered {
+			if _, err := sc.Add(ev.Start.Add(notifyBefore*-1), models.Notification{
 				Listener: &li,
-				Event:    &group[0],
-				Batch:    events,
-				Message:  models.NotificationNewData,
-			}:
-			}
-			for _, ev := range group {
-				if _, err := sc.Add(ev.Start.Add(notifyBefore*-1), models.Notification{
-					Listener: &li,
-					Event:    &ev,
-					Message:  models.NotificationUpcoming,
-				}); err != nil {
-					l.Error("failed to schedule upcoming notification", zap.Error(err))
-				}
+				Event:    &ev,
+				Message:  models.NotificationUpcoming,
+			}); err != nil {
+				l.Error("failed to schedule upcoming notification", zap.Error(err))
 			}
 		}
 	}

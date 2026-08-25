@@ -122,6 +122,7 @@ func formatNotification(ctx context.Context, msg string, ev *im.Event, batch []i
 		events = []im.Event{*ev}
 	}
 	data["events"] = events
+	data["groups"] = im.GroupEventsByStart(events)
 
 	// A removed event no longer happens, don't spend a weather lookup on it.
 	if notifyWeather && msg != im.NotificationRemoved {
